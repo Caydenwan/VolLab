@@ -2,7 +2,7 @@
 
 **Option prices, implied-volatility surfaces and what delta hedging actually earned, on real S&P 500 data.** An arbitrage-free SVI and a Heston fit on a live SPY surface; 36 years of selling one-month S&P 500 options and delta-hedging them, checked against the formula that says where the profit comes from; and a pre-registered test of whether you can skip the bad months. Every pricing formula is checked against a closed form, finite differences or Monte Carlo.
 
-Yunhao (Cayden) Wan · Independent research · **[Research note (PDF, 3 pages)](reports/VolLab_Research_Note.pdf)**
+Yunhao (Cayden) Wan · Independent research · **[Live site](https://vollab-workbench.vercel.app)** · **[Research note (PDF, 3 pages)](reports/VolLab_Research_Note.pdf)**
 
 ## Results at a glance
 
