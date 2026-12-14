@@ -58,6 +58,12 @@ def main():
                      'mean': float(w.pnl.mean()), 'implied': float(w.loc[w.pnl.idxmin(), 'implied_vol']),
                      'realized': float(w.loc[w.pnl.idxmin(), 'realized_vol'])}
     vrp = (base.implied_vol - base.realized_vol)
+    # hedge frequency: the hedging error (actual minus gamma theory) should grow like sqrt(interval)
+    freq = []
+    for st in (1, 2, 3, 5, 7, 10, 21):
+        r_ = base if st == 1 else hedging.run(df, step=st, every=21)
+        err = r_.pnl - base.gamma_theory
+        freq.append({'step': st, 'mean': float(r_.pnl.mean()), 'std': float(r_.pnl.std()), 'err_std': float(err.std())})
     res = {
         'data': {'first': str(df.index[0].date()), 'last': str(df.index[-1].date()), 'days': int(len(df)),
                  'sources': 'S&P 500 index, VIX, 13-week T-bill (Yahoo Finance); dividend yield from SPY total vs price return'},
@@ -74,6 +80,7 @@ def main():
                    'weekly': variants['Weekly hedge, priced at VIX'].pnl.round(4).tolist(),
                    'below': variants['Daily hedge, priced 2 vol points below VIX'].pnl.round(4).tolist()},
         'vix_last': float(df.VIX.iloc[-1]),
+        'frequency': freq,
     }
     (ROOT / 'web' / 'data' / 'hedging.json').write_text(json.dumps(res, separators=(',', ':')))
     summ = {k: v for k, v in res.items() if k != 'series'}

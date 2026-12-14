@@ -13,6 +13,7 @@ Yunhao (Cayden) Wan · Independent research · **[Research note (PDF, 3 pages)](
 | What did a delta-hedged short one-month call earn, 1990-2026? | +0.46% of spot a month on average (95% block-bootstrap interval 0.40% to 0.52%), positive in 83% of 443 months, worst -3.43%. Priced 2 vol points below the VIX, the mean halves to 0.23%. |
 | Where does that profit come from? | The gamma-weighted gap between implied and realised variance: actual = 0.037 + 0.93 × theory, **R² 0.96**. |
 | What does the hedge do? | It removes the bet on the market's direction: monthly std 0.57% hedged daily, 0.86% weekly, 2.49% unhedged. Unhedged, the short call also earns less (0.16% a month), because the S&P 500 rose more often than not and a short call loses in rallies. |
+| How often should you hedge? | The mean barely depends on it (0.46% daily, 0.52% every 21 days); the hedging error's std grows like √(interval): divided by √days it stays between 0.24 and 0.27 for every interval from 2 to 21 days. |
 | Can a term-structure rule skip the bad months? | Chosen on 2006-2015 (contango filter cut the worst month from -3.7% to -0.9%), it **did not help on 2016 onward**: mean/std 2.45 vs 2.50, p 0.79. The 2018 and 2020 shocks started in contango. |
 
 ## 1. Pricing library ([vollab/](vollab/))

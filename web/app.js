@@ -83,6 +83,8 @@ function render() {
       <tbody>${Object.entries(H.variants).map(([k, v]) => `<tr><td class="left">${esc(k)}</td><td class="${v.mean > 0 ? 'pos' : 'neg'}">${num(v.mean, 2)}%</td><td>${num(v.std, 2)}%</td><td>${pct(v.win_rate, 0)}</td><td>${num(v.p5, 2)}%</td><td class="neg">${num(v.worst, 2)}%</td><td>${num(v.sharpe_ann, 2)}</td></tr>`).join('')}</tbody></table></div>
       <p class="note">95% block-bootstrap interval for the daily-hedge mean: ${num(H.ci_mean_daily_vix[0], 2)}% to ${num(H.ci_mean_daily_vix[1], 2)}%. By half: ${Object.entries(H.halves).map(([k, v]) => `${k} mean ${num(v.mean, 2)}%, worst ${num(v.worst, 2)}%`).join('; ')}.
       The last column is not a fund Sharpe ratio: it ignores option bid-ask costs and margin, and short volatility has fat left tails.</p></div>
+    <div class="card"><div class="row"><div><h3>How often to hedge</h3><p class="sub" style="margin:0">Same trades, delta rebalanced every 1 to 21 trading days. The average barely moves; the noise grows like the square root of the interval, as discrete-hedging theory says.</p></div></div>
+      <div id="freq" class="chart" style="height:300px"></div></div>
     <div class="card"><h3>Crises: the worst single trade started in each window (all start days)</h3><div class="scroll-x"><table class="table"><thead><tr><th class="left">Window</th><th>Worst trade</th><th>Started</th><th>Sold at vol</th><th>Realised vol</th><th>Mean of trades started in window</th></tr></thead>
       <tbody>${Object.entries(H.crises).map(([k, v]) => `<tr><td class="left">${esc(k)}</td><td class="neg">${num(v.worst_trade, 2)}%</td><td>${v.worst_date}</td><td>${pct(v.implied, 0)}</td><td>${pct(v.realized, 0)}</td><td class="${v.mean >= 0 ? 'pos' : 'neg'}">${num(v.mean, 2)}%</td></tr>`).join('')}</tbody></table></div></div>
   </section>
@@ -125,7 +127,7 @@ function render() {
   $('#exp').addEventListener('change', e => { state.exp = e.target.value; drawSmile(); });
   bindSegs('hv', v => { state.hv = v; drawHedge(); });
   document.querySelectorAll('.form input, .form select').forEach(el => el.addEventListener('input', price));
-  drawSmile(); drawTerm(hKeys, hRmse, sRmse); drawHedge(); drawMC(); price();
+  drawSmile(); drawTerm(hKeys, hRmse, sRmse); drawHedge(); drawFreq(); drawMC(); price();
 }
 const median = a => { const s = [...a].sort((x, y) => x - y); return s[Math.floor(s.length / 2)]; };
 const sviVol = (p, k, T) => { const [a, b, rho, m, s] = p; const w = a + b * (rho * (k - m) + Math.sqrt((k - m) ** 2 + s * s)); return Math.sqrt(Math.max(w, 0) / T); };
@@ -197,6 +199,16 @@ function drawHedge() {
       series: [['Implied (VIX)', s.implied, C.svi], ['Realised next month', s.realized, C.neg]].map(([n, d, c]) => ({name: n, type: 'line', symbol: 'none', data: d.map(x => x * 100), lineStyle: {color: c, width: 1.5}, itemStyle: {color: c}}))});
     $('#hnote').textContent = `Implied was above the volatility that followed in ${pct(HEDGE.vrp.share_positive, 0)} of months, by ${num(HEDGE.vrp.mean_vol_points, 1)} vol points on average: the volatility risk premium the hedged seller collects, and pays back in the spikes.`;
   }
+}
+function drawFreq() {
+  const F = HEDGE.frequency, k = F.filter(x => x.step > 1).reduce((s, x) => s + x.err_std / Math.sqrt(x.step), 0) / F.filter(x => x.step > 1).length;
+  draw('freq', {legend: {top: 0, left: 0, textStyle: {color: '#6e6e73'}}, tooltip: {...TIP, trigger: 'axis', valueFormatter: v => Number(v).toFixed(2) + '%'},
+    grid: {left: 8, right: 16, top: 58, bottom: 30, containLabel: true},
+    xAxis: {type: 'value', name: 'Trading days between rebalances', nameLocation: 'middle', nameGap: 24, min: 0, max: 22, ...AX}, yAxis: {type: 'value', name: '% of spot', ...AX},
+    series: [{name: 'Mean profit', type: 'line', data: F.map(x => [x.step, x.mean]), itemStyle: {color: C.pos}},
+      {name: 'Std of hedging error', type: 'line', data: F.map(x => [x.step, x.err_std]), itemStyle: {color: C.neg}},
+      {name: `${k.toFixed(2)} × √days`, type: 'line', symbol: 'none', lineStyle: {type: 'dashed', color: C.gray}, itemStyle: {color: C.gray},
+        data: Array.from({length: 22}, (_, i) => [i + 1, k * Math.sqrt(i + 1)])}]});
 }
 function drawMC() {
   const ref = MC.reference, n = MC.paths;
