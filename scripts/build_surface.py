@@ -25,6 +25,10 @@ def main(chain_path: str, asof: str) -> None:
     spy = pd.read_csv(ROOT / 'private_data' / 'SPY.csv', index_col=0, parse_dates=True)['Close']
     r = float(np.log(1 + irx.loc[:asof.normalize()].iloc[-1] / 100))
     P, E = surface.build(chain, asof, r)
+    # quotes taken outside market hours have zero or stale bids: keep the last good surface instead
+    if len(E) < 10 or len(P) < 1000:
+        print(f'only {len(P)} usable quotes in {len(E)} expiries; surface not updated')
+        return
 
     slices, out_exp = [], []
     for _, e in E.iterrows():
