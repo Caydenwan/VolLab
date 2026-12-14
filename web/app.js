@@ -35,10 +35,10 @@ function bsAll(S, K, T, r, q, v, kind) {
 }
 
 // ------------------------------------------------------------ data
-let SURF, HEDGE, MC, TIM;
+let SURF, HEDGE, MC, TIM, OOS;
 const state = {exp: null, hv: 'scatter'};
-Promise.all(['surface', 'hedging', 'mc', 'timing'].map(f => fetch(`./data/${f}.json`, {cache: 'no-cache'}).then(r => r.json())))
-  .then(([s, h, m, t]) => { SURF = s; HEDGE = h; MC = m; TIM = t; render(); })
+Promise.all(['surface', 'hedging', 'mc', 'timing', 'oos'].map(f => fetch(`./data/${f}.json`, {cache: 'no-cache'}).then(r => r.json())))
+  .then(([s, h, m, t, o]) => { SURF = s; HEDGE = h; MC = m; TIM = t; OOS = o; render(); })
   .catch(e => { $('#app').innerHTML = `<p class="loading">Could not load data: ${esc(e.message)}</p>`; });
 
 function render() {
@@ -68,6 +68,10 @@ function render() {
     <div class="grid2">
       <div class="card"><h3>Term structure</h3><p class="sub">At-the-money vol and skew (95% minus 105% strike vol) from the SVI fits.</p><div id="term" class="chart" style="height:340px"></div></div>
       <div class="card"><h3>SVI vs Heston, same quotes</h3><p class="sub">Root-mean-square error in vol points. One Heston parameter set must fit every expiry at once.</p><div id="hvs" class="chart" style="height:340px"></div></div></div>
+    <div class="card"><h3>Out of sample on the same day: fill the gaps between fitted expiries</h3>
+      <p class="sub">Both models see only the 6 calibration expiries, then price the ${OOS.n_expiries} expiries in between (|log(K/F)| ≤ 0.25). Heston uses its one parameter set; the benchmark interpolates SVI total variance linearly in maturity.</p>
+      <div id="oos" class="chart" style="height:320px"></div>
+      <p class="note">Pooled error: Heston ${num(OOS.pooled_rmse.heston_oos * 100, 2)} vol points, interpolated SVI ${num(OOS.pooled_rmse.svi_interp_oos * 100, 2)}, each expiry's own SVI fit, in sample, ${num(OOS.pooled_rmse.svi_own_fit * 100, 2)}. Heston wins on ${OOS.heston_better_in} of ${OOS.n_expiries} expiries. The structural model is not the better tool for filling a surface on the day; its value is a consistent dynamic for pricing path-dependent products.</p></div>
     <div class="card"><h3>Fit and arbitrage checks, every expiry</h3><div class="scroll-x"><table class="table"><thead><tr><th class="left">Expiry</th><th>Days</th><th>Quotes</th><th>ATM vol</th><th>Skew 95-105</th><th>SVI error</th><th>Inside bid-ask</th><th>Raw SVI arbitrage-free</th><th>Raw SVI error</th></tr></thead>
       <tbody>${exps.map(e => `<tr><td class="left">${e.expiration}</td><td>${Math.round(e.days)}</td><td>${e.n}</td><td>${pct(e.atm_vol)}</td><td>${num(e.skew_95_105 * 100, 1)}</td>
         <td>${num(e.rmse_vol * 100, 2)}</td><td>${pct(e.inside_spread, 0)}</td><td class="${e.unconstrained.butterfly_free ? 'pos' : 'neg'}">${e.unconstrained.butterfly_free ? 'yes' : 'no (g < 0)'}</td><td>${num(e.unconstrained.rmse_vol * 100, 2)}</td></tr>`).join('')}</tbody></table></div>
@@ -127,7 +131,7 @@ function render() {
   $('#exp').addEventListener('change', e => { state.exp = e.target.value; drawSmile(); });
   bindSegs('hv', v => { state.hv = v; drawHedge(); });
   document.querySelectorAll('.form input, .form select').forEach(el => el.addEventListener('input', price));
-  drawSmile(); drawTerm(hKeys, hRmse, sRmse); drawHedge(); drawFreq(); drawMC(); price();
+  drawSmile(); drawTerm(hKeys, hRmse, sRmse); drawOOS(); drawHedge(); drawFreq(); drawMC(); price();
 }
 const median = a => { const s = [...a].sort((x, y) => x - y); return s[Math.floor(s.length / 2)]; };
 const sviVol = (p, k, T) => { const [a, b, rho, m, s] = p; const w = a + b * (rho * (k - m) + Math.sqrt((k - m) ** 2 + s * s)); return Math.sqrt(Math.max(w, 0) / T); };
@@ -199,6 +203,14 @@ function drawHedge() {
       series: [['Implied (VIX)', s.implied, C.svi], ['Realised next month', s.realized, C.neg]].map(([n, d, c]) => ({name: n, type: 'line', symbol: 'none', data: d.map(x => x * 100), lineStyle: {color: c, width: 1.5}, itemStyle: {color: c}}))});
     $('#hnote').textContent = `Implied was above the volatility that followed in ${pct(HEDGE.vrp.share_positive, 0)} of months, by ${num(HEDGE.vrp.mean_vol_points, 1)} vol points on average: the volatility risk premium the hedged seller collects, and pays back in the spikes.`;
   }
+}
+function drawOOS() {
+  const X = OOS.expiries;
+  draw('oos', {legend: {top: 0, left: 0, textStyle: {color: '#6e6e73'}}, tooltip: {...TIP, trigger: 'axis', valueFormatter: v => Number(v).toFixed(2) + ' vol pts'},
+    grid: {left: 8, right: 8, top: 56, bottom: 30, containLabel: true},
+    xAxis: {type: 'category', data: X.map(x => Math.round(x.days) + 'd'), ...AX}, yAxis: {type: 'value', name: 'RMSE, vol pts', ...AX},
+    series: [['Heston, out of sample', 'heston_oos', C.heston], ['SVI interpolated, out of sample', 'svi_interp_oos', C.svi], ['Own SVI fit (in sample)', 'svi_own_fit', C.raw]]
+      .map(([n, k, c]) => ({name: n, type: 'bar', data: X.map(x => x[k] * 100), itemStyle: {color: c, borderRadius: [3, 3, 0, 0]}}))});
 }
 function drawFreq() {
   const F = HEDGE.frequency, k = F.filter(x => x.step > 1).reduce((s, x) => s + x.err_std / Math.sqrt(x.step), 0) / F.filter(x => x.step > 1).length;

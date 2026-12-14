@@ -22,6 +22,7 @@ jobs:
         run: |
           ASOF=$(python -c "import pandas as pd;t=pd.Timestamp(open('private_data/chain_asof_utc.txt').read(),tz='UTC').tz_convert('America/New_York');print(t.strftime('%Y-%m-%d %H:%M'))")
           python scripts/build_surface.py private_data/yahoo_spy_chain.csv "$ASOF"
+          python scripts/build_oos.py
           python scripts/build_hedging.py
           python scripts/build_timing.py holdout
       - name: Commit

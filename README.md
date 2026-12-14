@@ -10,6 +10,7 @@ Yunhao (Cayden) Wan · Independent research · **[Research note (PDF, 3 pages)](
 |---|---|
 | How well does SVI fit a real SPY surface? | 2,902 out-of-the-money quotes, 26 expiries (2026-12-14 11:55 ET). Median error 0.26 vol points per expiry. Fitted freely, **13 of 26 slices had butterfly arbitrage** (negative implied density); a penalty on g(k) removes it in all 26; the median error moves from 0.20 to 0.26 vol points (at most +0.13 on one slice). |
 | Can one Heston parameter set fit the whole surface? | Not well at the short end: 1.49 vol points at 17 days vs 0.34 for SVI; 0.93 overall. Calibrated vol of variance 1.94 breaks the Feller condition, a common outcome when Heston is pushed to produce steep short-dated equity skew. |
+| Which fills the surface better between fitted expiries? | Fitted on 6 expiries and judged on the 15 in between, simple SVI interpolation in maturity beats Heston: 0.47 vs 0.67 vol points pooled; Heston wins on 2 of 15 expiries. |
 | What did a delta-hedged short one-month call earn, 1990-2026? | +0.46% of spot a month on average (95% block-bootstrap interval 0.40% to 0.52%), positive in 83% of 443 months, worst -3.43%. Priced 2 vol points below the VIX, the mean halves to 0.23%. |
 | Where does that profit come from? | The gamma-weighted gap between implied and realised variance: actual = 0.037 + 0.93 × theory, **R² 0.96**. |
 | What does the hedge do? | It removes the bet on the market's direction: monthly std 0.57% hedged daily, 0.86% weekly, 2.49% unhedged. Unhedged, the short call also earns less (0.16% a month), because the S&P 500 rose more often than not and a short call loses in rallies. |
@@ -95,6 +96,7 @@ pip install -r requirements.txt yfinance
 python -m pytest -q                       # 21 tests
 python scripts/fetch_data.py              # public data into private_data/ (git-ignored)
 python scripts/build_surface.py private_data/yahoo_spy_chain.csv "YYYY-MM-DD HH:MM"
+python scripts/build_oos.py               # same-day out-of-sample test on the surface
 python scripts/build_hedging.py
 python scripts/build_timing.py holdout    # the design stage is: build_timing.py design
 python reports/build_note.py              # the research note (needs matplotlib and playwright)

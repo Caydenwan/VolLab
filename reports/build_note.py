@@ -18,7 +18,7 @@ import numpy as np  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[1]
 D = ROOT / 'web' / 'data'
-S, H, T, M = (json.loads((D / f).read_text()) for f in ('surface.json', 'hedging.json', 'timing.json', 'mc.json'))
+S, H, T, M, O = (json.loads((D / f).read_text()) for f in ('surface.json', 'hedging.json', 'timing.json', 'mc.json', 'oos.json'))
 BLUE, ORANGE, INK, GRAY, RED, GREEN = '#257de0', '#d9822b', '#1d1d1f', '#8e8e93', '#c0392b', '#1f8a4c'
 plt.rcParams.update({'font.size': 8.5, 'axes.spines.top': False, 'axes.spines.right': False, 'axes.edgecolor': '#999',
                      'axes.labelcolor': '#333', 'xtick.color': '#555', 'ytick.color': '#555', 'axes.titlesize': 9.5,
@@ -135,6 +135,7 @@ th {{ color: #6e6e73; font-weight: 500; }} .small {{ font-size: 8.2pt; color: #5
 <h2>1. The surface</h2>
 <p>Discount factors come from the 13-week T-bill. Each expiry's forward is the median of K + (C − P)/D over the eight strikes nearest the money; estimating the discount factor from parity as well proved ill-conditioned on these quotes. Out-of-the-money mids are inverted with Black's formula on the forward (Brent's method). Quotes with spreads above 25% of mid, |log(K/F)| above 0.35, or under 7 days to expiry are dropped. SVI (Gatheral 2004) is fitted per expiry with weights 1/(bid-ask in vol)². Heston (characteristic function in the Albrecher et al. 2007 form, prices by the Lewis 2001 integral) is calibrated once on six expiries.</p>
 <div class="two"><div>{fig_smile()}</div><div>{fig_heston()}</div></div>
+<p>Same-day out-of-sample test: with only the six calibration expiries, Heston prices the {O['n_expiries']} expiries in between at {O['pooled_rmse']['heston_oos']*100:.2f} vol points of error, while simply interpolating SVI total variance in maturity gets {O['pooled_rmse']['svi_interp_oos']*100:.2f} (each expiry's own SVI fit: {O['pooled_rmse']['svi_own_fit']*100:.2f}). Heston wins on {O['heston_better_in']} of {O['n_expiries']}. Its value lies in a consistent dynamic for path-dependent pricing, not in filling today's surface.</p>
 <p class="small">Calendar check: total variance must rise with maturity at every strike in the shared range. {len(S['calendar_violations'])} adjacent pairs fail it; both involve the 9-day expiry, which has only 19 usable quotes. Heston: v0 {P['v0']:.3f}, κ {P['kappa']:.2f}, θ {P['theta']:.3f}, ξ {P['xi']:.2f}, ρ {P['rho']:.2f}.</p>
 
 <h2>2. Delta-hedged option selling, 1990-{H['data']['last'][:4]}</h2>
