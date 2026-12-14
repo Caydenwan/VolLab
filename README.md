@@ -83,7 +83,7 @@ The contango filter looked useful in the design years because it sat out the 200
 
 ## Limitations
 
-* One surface snapshot, not a surface history. The weekly workflow adds a new snapshot each run, but past results are not yet out-of-sample tests of the surface models.
+* One surface snapshot, not a surface history. The weekly workflow appends each new snapshot's fits to [reports/surface_history.csv](reports/surface_history.csv), so the surface models can be tested out of sample as the history grows; today there is one snapshot.
 * The VIX is a 30-day variance-swap rate, usually above at-the-money implied vol, so pricing at the VIX flatters the seller; the 2-point haircut shows how much.
 * No option bid-ask costs, no margin. The ratio of mean to std is not a fund Sharpe ratio; short volatility has fat left tails that a monthly std understates.
 * SPY options are American; the surface uses out-of-the-money quotes, where early exercise matters least. Yahoo quotes are not exchange-synchronised.

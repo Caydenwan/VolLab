@@ -91,6 +91,18 @@ def main(chain_path: str, asof: str) -> None:
                     'raw_rmse_vol': x['unconstrained']['rmse_vol'], 'raw_min_g': x['unconstrained']['min_g'], 'raw_arb_free': x['unconstrained']['butterfly_free']} for x in out_exp]
     (ROOT / 'reports').mkdir(exist_ok=True)
     (ROOT / 'reports' / 'surface_summary.json').write_text(json.dumps(summ, indent=1, default=float))
+    # keep one row per expiry per snapshot, so later runs build a surface history (fits only, no quotes)
+    hist_path = ROOT / 'reports' / 'surface_history.csv'
+    hp = res['heston']['params']
+    new_rows = pd.DataFrame([{'asof': str(asof), 'expiration': x['expiration'], 'days': x['days'], 'F': x['F'],
+                              'atm_vol': x['atm_vol'], 'skew_95_105': x['skew_95_105'], 'svi_rmse': x['rmse_vol'],
+                              'raw_arb_free': x['unconstrained']['butterfly_free'],
+                              **dict(zip(['a', 'b', 'rho', 'm', 'sigma'], x['svi'])),
+                              **{f'heston_{k}': v for k, v in hp.items()}, 'heston_rmse': res['heston']['rmse_vol']} for x in out_exp])
+    if hist_path.exists():
+        old = pd.read_csv(hist_path)
+        new_rows = pd.concat([old[old.asof != str(asof)], new_rows], ignore_index=True)
+    new_rows.round(6).to_csv(hist_path, index=False)
     print(pd.DataFrame(summ['svi']).round(4).to_string())
     print('calendar violations', cal)
     print('heston', {k: round(v, 4) for k, v in res['heston']['params'].items()}, 'rmse', round(hinfo['rmse_vol'], 4), 'feller', round(hinfo['feller'], 4))
