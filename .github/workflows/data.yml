@@ -1,0 +1,33 @@
+name: refresh data and site
+# Weekly: new S&P 500 / VIX history, a fresh SPY surface during market hours, every study rebuilt.
+# The timing test's choice stays frozen; only its holdout grows.
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '30 17 * * 3'   # Wednesday 12:30 ET (13:30 in summer), market open
+permissions:
+  contents: write
+jobs:
+  refresh:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: '3.11'}
+      - run: pip install -r requirements.txt yfinance
+      - run: python scripts/fetch_data.py
+      - run: python -m pytest -q
+      - name: Studies
+        run: |
+          ASOF=$(python -c "import pandas as pd;t=pd.Timestamp(open('private_data/chain_asof_utc.txt').read(),tz='UTC').tz_convert('America/New_York');print(t.strftime('%Y-%m-%d %H:%M'))")
+          python scripts/build_surface.py private_data/yahoo_spy_chain.csv "$ASOF"
+          python scripts/build_hedging.py
+          python scripts/build_timing.py holdout
+      - name: Commit
+        run: |
+          git add web/data reports
+          if git diff --cached --quiet; then exit 0; fi
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git commit -m 'Refresh data and studies [skip ci]' && git push

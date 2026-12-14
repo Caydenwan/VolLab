@@ -35,10 +35,10 @@ function bsAll(S, K, T, r, q, v, kind) {
 }
 
 // ------------------------------------------------------------ data
-let SURF, HEDGE, MC;
+let SURF, HEDGE, MC, TIM;
 const state = {exp: null, hv: 'scatter'};
-Promise.all(['surface', 'hedging', 'mc'].map(f => fetch(`./data/${f}.json`, {cache: 'no-cache'}).then(r => r.json())))
-  .then(([s, h, m]) => { SURF = s; HEDGE = h; MC = m; render(); })
+Promise.all(['surface', 'hedging', 'mc', 'timing'].map(f => fetch(`./data/${f}.json`, {cache: 'no-cache'}).then(r => r.json())))
+  .then(([s, h, m, t]) => { SURF = s; HEDGE = h; MC = m; TIM = t; render(); })
   .catch(e => { $('#app').innerHTML = `<p class="loading">Could not load data: ${esc(e.message)}</p>`; });
 
 function render() {
@@ -47,7 +47,7 @@ function render() {
   const hKeys = Object.keys(hb);
   const hRmse = hKeys.map(k => hb[k].heston_rmse), sRmse = hKeys.map(k => hb[k].svi_rmse);
   const rawArb = exps.filter(e => !e.unconstrained.butterfly_free).length;
-  state.exp = state.exp || (exps.find(e => e.days > 25) || exps[0]).expiration;
+  state.exp = state.exp || (exps.find(e => e.days > 40 && hb[e.expiration]) || exps[0]).expiration;
   $('#app').innerHTML = `
   <section class="hero"><span class="pill">Real SPY quotes · S&P 500 and VIX since 1990 · every formula checked against a closed form or Monte Carlo</span>
     <h1>What option prices say,<br>and what selling them earned.</h1>
@@ -86,6 +86,14 @@ function render() {
     <div class="card"><h3>Crises: the worst single trade started in each window (all start days)</h3><div class="scroll-x"><table class="table"><thead><tr><th class="left">Window</th><th>Worst trade</th><th>Started</th><th>Sold at vol</th><th>Realised vol</th><th>Mean of trades started in window</th></tr></thead>
       <tbody>${Object.entries(H.crises).map(([k, v]) => `<tr><td class="left">${esc(k)}</td><td class="neg">${num(v.worst_trade, 2)}%</td><td>${v.worst_date}</td><td>${pct(v.implied, 0)}</td><td>${pct(v.realized, 0)}</td><td class="${v.mean >= 0 ? 'pos' : 'neg'}">${num(v.mean, 2)}%</td></tr>`).join('')}</tbody></table></div></div>
   </section>
+
+  <section class="section" id="timing"><h2>2b · Can you skip the bad months? A pre-registered test</h2>
+    <p class="sub">Four rules, written down before the test: always sell; sell only in contango (VIX below the 3-month VIX); sell only if the VIX is above the past month's realised vol; or both. Chosen on 2006-2015 by mean/std, with no worse a worst month. Then run once on 2016 onward. <a href="https://github.com/Caydenwan/VolLab/blob/main/docs/protocol.md" target="_blank" rel="noopener">Protocol</a>.</p>
+    <div class="card"><div class="scroll-x"><table class="table"><thead><tr><th class="left">Rule</th><th>Design mean</th><th>Design mean/std ×√12</th><th>Design worst</th><th>Holdout mean</th><th>Holdout mean/std ×√12</th><th>Holdout worst</th><th>Months traded (holdout)</th></tr></thead>
+      <tbody>${['Always', 'Contango', 'Premium', 'Both'].map(r => { const d = TIM.design[r], h = TIM.holdout[r];
+        return `<tr><td class="left">${r === TIM.chosen ? '<b>' + r + '</b> (chosen)' : r}</td><td>${num(d.mean, 2)}%</td><td>${num(d.ratio, 2)}</td><td class="neg">${num(d.worst, 2)}%</td><td>${num(h.mean, 2)}%</td><td>${num(h.ratio, 2)}</td><td class="neg">${num(h.worst, 2)}%</td><td>${pct(h.traded, 0)}</td></tr>`; }).join('')}</tbody></table></div>
+      <p class="note"><b>Result: the filter did not survive.</b> In the design years contango kept the seller out of the 2008 spike and cut the worst month from ${num(TIM.design.Always.worst, 1)}% to ${num(TIM.design.Contango.worst, 1)}%.
+      After 2016 it changed almost nothing (mean/std ${num(TIM.holdout.Contango.ratio, 2)} vs ${num(TIM.holdout.Always.ratio, 2)}, bootstrap p ${num(TIM.p_ratio_gain_holdout, 2)} for a gain), because the 2018 and 2020 shocks arrived while the curve was still in contango (the trades started 2018-01-19 and 2020-02-21 both lost), and the filter then sat out recovery months such as the one started 2018-02-20, which earned +1.4%. The signal turns after the damage starts.</p></div></section>
 
   <section class="section" id="pricer"><h2>3 · Pricer</h2><p class="sub">Black-Scholes-Merton with a dividend yield. The Python version is tested against finite differences for every Greek.</p>
     <div class="card"><div class="form">
@@ -180,7 +188,7 @@ function drawHedge() {
       xAxis: {type: 'category', data: s.date, ...AX}, yAxis: {type: 'value', ...AX},
       series: [['Daily hedge, at VIX', s.pnl, C.svi], ['Daily hedge, 2 pts below VIX', s.below, C.raw], ['Weekly hedge, at VIX', s.weekly, C.heston], ['No hedge', s.unhedged, C.gray]]
         .map(([n, d, c]) => ({name: n, type: 'line', symbol: 'none', data: cum(d), lineStyle: {color: c, width: 2}, itemStyle: {color: c}}))});
-    $('#hnote').textContent = 'Hedging does not add profit on average; it removes the noise of the stock move. The unhedged line has about the same drift but four times the monthly swings. Weekly hedging keeps the drift with more noise.';
+    $('#hnote').textContent = 'Hedging removes the bet on market direction. Unhedged, the short call swings about four times as much and earns less, because the S&P 500 rose more often than not and a short call loses in rallies. Weekly hedging keeps the drift with more noise.';
   } else {
     $('#hv-title').textContent = 'Vol sold (VIX) vs vol that followed (next 21 trading days)';
     draw('hchart', {legend: {top: 0, left: 0, textStyle: {color: '#6e6e73'}}, tooltip: {...TIP, trigger: 'axis', valueFormatter: v => num(v, 1) + '%'},
